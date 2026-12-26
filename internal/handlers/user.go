@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"chat-backend/internal/models"
 	"github.com/gin-gonic/gin"
@@ -35,10 +36,11 @@ func (h *UserHandler) List(c *gin.Context) {
 			continue
 		}
 		users = append(users, models.UserResponse{
-			ID:       u.ID.Hex(),
-			Username: u.Username,
-			Email:    u.Email,
+			ID:        u.ID.Hex(),
+			Username:  u.Username,
+			Email:     u.Email,
 			AvatarURL: u.AvatarURL,
+			PublicKey: u.PublicKey,
 		})
 	}
 	c.JSON(http.StatusOK, gin.H{"users": users})
@@ -60,9 +62,33 @@ func (h *UserHandler) Get(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, models.UserResponse{
-		ID:       u.ID.Hex(),
-		Username: u.Username,
-		Email:    u.Email,
+		ID:        u.ID.Hex(),
+		Username:  u.Username,
+		Email:     u.Email,
 		AvatarURL: u.AvatarURL,
+		PublicKey: u.PublicKey,
 	})
+}
+
+func (h *UserHandler) UpdatePublicKey(c *gin.Context) {
+	var body struct {
+		PublicKey string `json:"public_key" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
+		return
+	}
+	userID, _ := c.Get("userID")
+	oid, err := primitive.ObjectIDFromHex(userID.(string))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid user ID"})
+		return
+	}
+	ctx := context.Background()
+	_, err = h.users.UpdateOne(ctx, bson.M{"_id": oid}, bson.M{"$set": bson.M{"public_key": body.PublicKey, "updated_at": time.Now()}})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update public key"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }

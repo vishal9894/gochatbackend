@@ -36,6 +36,7 @@ func Setup(cfg *config.Config, db *mongo.Database) *gin.Engine {
 			auth.POST("/register", authH.Register)
 			auth.POST("/login", authH.Login)
 			auth.GET("/me", middleware.Auth(cfg), authH.Me)
+			auth.PUT("/public-key", middleware.Auth(cfg), userH.UpdatePublicKey)
 		}
 
 		users := api.Group("/users", middleware.Auth(cfg))

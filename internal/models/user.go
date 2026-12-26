@@ -12,13 +12,15 @@ type User struct {
 	Email     string             `bson:"email" json:"email" validate:"required,email"`
 	Password  string             `bson:"password" json:"-"`
 	AvatarURL string             `bson:"avatar_url,omitempty" json:"avatar_url,omitempty"`
+	PublicKey string             `bson:"public_key,omitempty" json:"public_key,omitempty"`
 	CreatedAt time.Time          `bson:"created_at" json:"created_at"`
 	UpdatedAt time.Time          `bson:"updated_at" json:"updated_at"`
 }
 
 type UserResponse struct {
-	ID       string `json:"id"`
-	Username string `json:"username"`
-	Email    string `json:"email"`
+	ID        string `json:"id"`
+	Username  string `json:"username"`
+	Email     string `json:"email"`
 	AvatarURL string `json:"avatar_url,omitempty"`
+	PublicKey string `json:"public_key,omitempty"`
 }
