@@ -26,7 +26,7 @@ func NewMessageHandler(db *mongo.Database) *MessageHandler {
 }
 
 type sendMessageRequest struct {
-	Content        string `json:"content" binding:"required,min=1,max=2000"`
+	Content        string `json:"content" binding:"required,min=1,max=16000"`
 	Type           string `json:"type" binding:"required,oneof=text image system"`
 	ParentMessageID string `json:"parent_message_id,omitempty"`
 }

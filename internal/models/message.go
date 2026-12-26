@@ -11,7 +11,7 @@ type Message struct {
 	RoomID            primitive.ObjectID `bson:"room_id" json:"room_id"`
 	SenderID          primitive.ObjectID `bson:"sender_id" json:"sender_id"`
 	SenderName        string             `bson:"sender_name,omitempty" json:"sender_name,omitempty"`
-	Content           string             `bson:"content" json:"content" validate:"required,min=1,max=2000"`
+	Content           string             `bson:"content" json:"content" validate:"required,min=1,max=16000"`
 	Type              string             `bson:"type" json:"type"`
 	ParentMessageID   *primitive.ObjectID `bson:"parent_message_id,omitempty" json:"parent_message_id,omitempty"`
 	ReadBy            []primitive.ObjectID `bson:"read_by,omitempty" json:"read_by,omitempty"`

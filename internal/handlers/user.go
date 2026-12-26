@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"log"
 	"net/http"
 	"time"
 
@@ -78,8 +79,13 @@ func (h *UserHandler) UpdatePublicKey(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
 		return
 	}
-	userID, _ := c.Get("userID")
-	oid, err := primitive.ObjectIDFromHex(userID.(string))
+	userID, exists := c.Get("user_id")
+	uidStr, ok := userID.(string)
+	if !exists || !ok || uidStr == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Not authenticated"})
+		return
+	}
+	oid, err := primitive.ObjectIDFromHex(uidStr)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid user ID"})
 		return
@@ -87,6 +93,7 @@ func (h *UserHandler) UpdatePublicKey(c *gin.Context) {
 	ctx := context.Background()
 	_, err = h.users.UpdateOne(ctx, bson.M{"_id": oid}, bson.M{"$set": bson.M{"public_key": body.PublicKey, "updated_at": time.Now()}})
 	if err != nil {
+		log.Println("UpdatePublicKey UpdateOne error:", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update public key"})
 		return
 	}

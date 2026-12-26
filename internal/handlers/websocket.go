@@ -55,6 +55,9 @@ type MessagePayload struct {
 	SenderName       string `json:"sender_name,omitempty"`
 	MessageID        string `json:"message_id,omitempty"`
 	ParentMessageID  string `json:"parent_message_id,omitempty"`
+	ParentContent    string `json:"parent_content,omitempty"`
+	ParentSenderName string `json:"parent_sender_name,omitempty"`
+	CreatedAt        string `json:"created_at,omitempty"`
 }
 
 var hub *Hub
@@ -201,9 +204,15 @@ func (h *Hub) saveAndBroadcast(payload MessagePayload) {
 		UpdatedAt:       now,
 	}
 
+	var parentContent, parentSenderName string
 	if payload.ParentMessageID != "" {
 		if pid, err := primitive.ObjectIDFromHex(payload.ParentMessageID); err == nil {
 			msg.ParentMessageID = &pid
+			var parent models.Message
+			if err := h.msgsCol.FindOne(ctx, bson.M{"_id": pid}).Decode(&parent); err == nil {
+				parentContent = parent.Content
+				parentSenderName = parent.SenderName
+			}
 		}
 	}
 
@@ -227,6 +236,9 @@ func (h *Hub) saveAndBroadcast(payload MessagePayload) {
 		SenderName:       sender.Username,
 		MessageID:        msgID.Hex(),
 		ParentMessageID:  payload.ParentMessageID,
+		ParentContent:    parentContent,
+		ParentSenderName: parentSenderName,
+		CreatedAt:        now.UTC().Format(time.RFC3339Nano),
 	}
 
 	h.broadcastToRoom(out, payload.RoomID)
