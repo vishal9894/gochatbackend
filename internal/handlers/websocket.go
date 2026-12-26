@@ -48,16 +48,17 @@ type Hub struct {
 }
 
 type MessagePayload struct {
-	Type             string `json:"type"`
-	RoomID           string `json:"room_id,omitempty"`
-	UserID           string `json:"user_id,omitempty"`
-	Content          string `json:"content,omitempty"`
-	SenderName       string `json:"sender_name,omitempty"`
-	MessageID        string `json:"message_id,omitempty"`
-	ParentMessageID  string `json:"parent_message_id,omitempty"`
-	ParentContent    string `json:"parent_content,omitempty"`
-	ParentSenderName string `json:"parent_sender_name,omitempty"`
-	CreatedAt        string `json:"created_at,omitempty"`
+	Type             string  `json:"type"`
+	RoomID           string  `json:"room_id,omitempty"`
+	UserID           string  `json:"user_id,omitempty"`
+	Content          string  `json:"content,omitempty"`
+	SenderName       string  `json:"sender_name,omitempty"`
+	MessageID        string  `json:"message_id,omitempty"`
+	ParentMessageID  string  `json:"parent_message_id,omitempty"`
+	ParentContent    string  `json:"parent_content,omitempty"`
+	ParentSenderName string  `json:"parent_sender_name,omitempty"`
+	CreatedAt        string  `json:"created_at,omitempty"`
+	Client           *Client `json:"-"`
 }
 
 var hub *Hub
@@ -84,12 +85,15 @@ func (h *Hub) Run() {
 	for {
 		select {
 		case client := <-h.Register:
+			h.mu.Lock()
 			h.Clients[client] = true
+			h.mu.Unlock()
 			log.Printf("Client registered: %s", client.ID)
 
 		case client := <-h.Unregister:
+			h.mu.Lock()
 			if _, ok := h.Clients[client]; ok {
-				h.mu.Lock()
+				client.mu.Lock()
 				for roomID := range client.Rooms {
 					if clients, ok := h.Rooms[roomID]; ok {
 						delete(clients, client)
@@ -98,11 +102,12 @@ func (h *Hub) Run() {
 						}
 					}
 				}
-				h.mu.Unlock()
+				client.mu.Unlock()
 				delete(h.Clients, client)
 				close(client.Send)
 				log.Printf("Client unregistered: %s", client.ID)
 			}
+			h.mu.Unlock()
 
 		case payload := <-h.Broadcast:
 			h.handlePayload(payload)
@@ -126,9 +131,22 @@ func (h *Hub) handlePayload(payload MessagePayload) {
 }
 
 func (h *Hub) joinRoom(payload MessagePayload) {
+	if payload.RoomID == "" {
+		return
+	}
 	h.mu.Lock()
+	defer h.mu.Unlock()
 	if h.Rooms[payload.RoomID] == nil {
 		h.Rooms[payload.RoomID] = make(map[*Client]bool)
+	}
+	if payload.Client != nil {
+		if _, ok := h.Clients[payload.Client]; ok {
+			payload.Client.mu.Lock()
+			payload.Client.Rooms[payload.RoomID] = true
+			payload.Client.mu.Unlock()
+			h.Rooms[payload.RoomID][payload.Client] = true
+		}
+		return
 	}
 	for client := range h.Clients {
 		if client.ID == payload.UserID {
@@ -138,12 +156,26 @@ func (h *Hub) joinRoom(payload MessagePayload) {
 			h.Rooms[payload.RoomID][client] = true
 		}
 	}
-	h.mu.Unlock()
 }
 
 func (h *Hub) leaveRoom(payload MessagePayload) {
+	if payload.RoomID == "" {
+		return
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if payload.Client != nil {
+		payload.Client.mu.Lock()
+		delete(payload.Client.Rooms, payload.RoomID)
+		payload.Client.mu.Unlock()
+		if clients, ok := h.Rooms[payload.RoomID]; ok {
+			delete(clients, payload.Client)
+			if len(clients) == 0 {
+				delete(h.Rooms, payload.RoomID)
+			}
+		}
+		return
+	}
 	for client := range h.Clients {
 		if client.ID == payload.UserID {
 			client.mu.Lock()
@@ -160,14 +192,20 @@ func (h *Hub) leaveRoom(payload MessagePayload) {
 func (h *Hub) broadcastToRoom(payload MessagePayload, roomID string) {
 	data, _ := json.Marshal(payload)
 	h.mu.RLock()
-	clients := h.Rooms[roomID]
+	clientsMap := h.Rooms[roomID]
+	targets := make([]*Client, 0, len(clientsMap))
+	for client := range clientsMap {
+		targets = append(targets, client)
+	}
 	h.mu.RUnlock()
-	for client := range clients {
+
+	for _, client := range targets {
 		select {
 		case client.Send <- data:
 		default:
-			close(client.Send)
-			delete(h.Clients, client)
+			go func(cl *Client) {
+				h.Unregister <- cl
+			}(client)
 		}
 	}
 }
@@ -279,6 +317,7 @@ func (c *Client) readPump() {
 			return
 		}
 		payload.UserID = c.ID
+		payload.Client = c
 		c.Hub.Broadcast <- payload
 	}
 }

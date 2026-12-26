@@ -126,11 +126,12 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"token": token,
 		"user": models.UserResponse{
-			ID:        user.ID.Hex(),
-			Username:  user.Username,
-			Email:     user.Email,
-			AvatarURL: user.AvatarURL,
-			PublicKey: user.PublicKey,
+			ID:                  user.ID.Hex(),
+			Username:            user.Username,
+			Email:               user.Email,
+			AvatarURL:           user.AvatarURL,
+			PublicKey:           user.PublicKey,
+			EncryptedPrivateKey: user.EncryptedPrivateKey,
 		},
 	})
 }
@@ -156,10 +157,11 @@ func (h *AuthHandler) Me(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, models.UserResponse{
-		ID:        user.ID.Hex(),
-		Username:  user.Username,
-		Email:     user.Email,
-		AvatarURL: user.AvatarURL,
-		PublicKey: user.PublicKey,
+		ID:                  user.ID.Hex(),
+		Username:            user.Username,
+		Email:               user.Email,
+		AvatarURL:           user.AvatarURL,
+		PublicKey:           user.PublicKey,
+		EncryptedPrivateKey: user.EncryptedPrivateKey,
 	})
 }

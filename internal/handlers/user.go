@@ -73,7 +73,8 @@ func (h *UserHandler) Get(c *gin.Context) {
 
 func (h *UserHandler) UpdatePublicKey(c *gin.Context) {
 	var body struct {
-		PublicKey string `json:"public_key" binding:"required"`
+		PublicKey           string `json:"public_key" binding:"required"`
+		EncryptedPrivateKey string `json:"encrypted_private_key"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
@@ -90,8 +91,15 @@ func (h *UserHandler) UpdatePublicKey(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid user ID"})
 		return
 	}
+	updateFields := bson.M{
+		"public_key": body.PublicKey,
+		"updated_at": time.Now(),
+	}
+	if body.EncryptedPrivateKey != "" {
+		updateFields["encrypted_private_key"] = body.EncryptedPrivateKey
+	}
 	ctx := context.Background()
-	_, err = h.users.UpdateOne(ctx, bson.M{"_id": oid}, bson.M{"$set": bson.M{"public_key": body.PublicKey, "updated_at": time.Now()}})
+	_, err = h.users.UpdateOne(ctx, bson.M{"_id": oid}, bson.M{"$set": updateFields})
 	if err != nil {
 		log.Println("UpdatePublicKey UpdateOne error:", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update public key"})
